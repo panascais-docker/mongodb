@@ -22,9 +22,9 @@ ARG TARGETARCH
 
 RUN target=$(case $TARGETARCH in amd64) echo x86_64 ;; arm64) echo aarch64 ;; esac) && \
     if [ "$target" = "$(apk --print-arch)" ]; then \
-        apk add --no-cache binutils; \
+    apk add --no-cache binutils; \
     else \
-        apk add --no-cache binutils-$target && ln -s /usr/bin/$target-alpine-linux-musl-strip /usr/local/bin/strip; \
+    apk add --no-cache binutils-$target && ln -s /usr/bin/$target-alpine-linux-musl-strip /usr/local/bin/strip; \
     fi
 
 FROM strip AS mongod
