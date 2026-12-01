@@ -5,7 +5,7 @@ go 1.27.4
 require (
 	github.com/google/go-containerregistry v0.22.1
 	github.com/oklog/run v1.2.0
-	github.com/panascais-docker/toolkit v0.1.1
+	github.com/panascais-docker/toolkit v0.1.2
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.0.10
 	go.mongodb.org/mongo-driver/v2 v2.9.1
