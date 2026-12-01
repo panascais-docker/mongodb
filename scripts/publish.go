@@ -178,7 +178,7 @@ func planManifests(pushed map[string]configuration, tags, digests, builders conf
 				}
 
 				for _, manifest := range manifests {
-					creation.arguments = append(creation.arguments, registry.image+"@"+manifest)
+					creation.arguments = append(creation.arguments, registries[0].image+"@"+manifest)
 				}
 
 				creations = append(creations, creation)

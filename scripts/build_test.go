@@ -92,8 +92,8 @@ func TestPlanManifests(t *testing.T) {
 		"--tag", "panascais/mongodb:9.0.2-replica",
 		"--tag", "panascais/mongodb:9-replica",
 		"--tag", "panascais/mongodb:latest-replica",
-		"panascais/mongodb@" + digest("b"),
-		"panascais/mongodb@" + digest("c"),
+		"ghcr.io/panascais-docker/mongodb/mongodb@" + digest("b"),
+		"ghcr.io/panascais-docker/mongodb/mongodb@" + digest("c"),
 	}
 	if !slices.Equal(creations[len(registries)+1].arguments, expected) {
 		t.Errorf("planManifests() = %q, expected %q", creations[len(registries)+1].arguments, expected)
