@@ -104,9 +104,20 @@ go run ./scripts build 9.0
 
 This builds every variant and flavor of a line for the local architecture and waits for each image to become healthy, once without and once with a root user. `configuration/tags.json` and `configuration/digests.json` pin the upstream images by digest, `configuration/builders.json` pins the `golang` and `alpine` images the `Dockerfile` builds with, and `go run ./scripts update` refreshes them. A new builder digest rebuilds every line.
 
-Pushed images carry an `net.panascais.docker.mongodb.fingerprint` annotation over everything that goes into them: the pins, the `Dockerfile`, `go.mod`, `go.sum`, the entrypoint sources and the tags. On a push to `master`, `go run ./scripts plan` compares it with the published images and only rebuilds the lines that changed. Each stale line builds natively on an amd64 and an arm64 runner, which push their images by digest, and `go run ./scripts publish` then merges both digests into the tagged multi-platform images. A manual run of the workflow rebuilds every line. Every 30 minutes the `update` workflow refreshes the pins, commits them and runs the same plan, build and publish, so a new upstream patch is published without a push.
+Pushed images carry an `net.panascais.docker.mongodb.fingerprint` annotation over everything that goes into them: the pins, the `Dockerfile`, `go.mod`, `go.sum`, the entrypoint sources and the tags.
 
-The build jobs pull Docker Hub images, BuildKit included, through `mirror.gcr.io` to stay clear of Docker Hub rate limits, and fall back to Docker Hub only when the mirror has not cached an image yet. The publish job talks to the registries directly, because the mirror does not serve the digests the build jobs just pushed.
+## Publish
+
+GitHub Actions builds and publishes with the shared [toolkit](https://github.com/panascais-docker/toolkit), GHCR first:
+
+1. `plan` compares each line's fingerprints with the annotations on the images published to GHCR and lists the stale lines. A manual or weekly scheduled run of `main` forces every line, so the images are rebuilt even when no pin changed.
+2. `build` runs the whole matrix at once and builds every flavor of each stale line natively on an amd64 and an arm64 runner, pushing them by digest to GHCR only. It still signs in to every registry, so base image pulls are authenticated.
+3. `publish` tags the digests as multi-platform images on GHCR.
+4. `mirror` copies every tag from GHCR to Docker Hub and Quay by digest, so the images are identical on all three registries. It only reads from GHCR and skips a tag whose digest already matches, which keeps it clear of the Docker Hub pull quota and repairs a previous mirror on the next run.
+
+`main` runs on a push to `master` and weekly on Sunday. Every 6 hours the `update` workflow refreshes the pins, commits them and runs the same plan, build, publish and mirror, so a new upstream patch is published without a push.
+
+Registry requests that fail with a transient error, such as a 429 burst, a 5xx response or a timeout, are retried inside the job. The build and publish jobs pull Docker Hub images, BuildKit included, through `mirror.gcr.io` with the toolkit's `setup-builder` action, and fall back to Docker Hub only when the mirror has not cached an image yet.
 
 ## Contributors
 

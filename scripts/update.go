@@ -15,6 +15,7 @@ import (
 	"github.com/google/go-containerregistry/pkg/crane"
 	v1 "github.com/google/go-containerregistry/pkg/v1"
 	"github.com/google/go-containerregistry/pkg/v1/remote"
+	"github.com/panascais-docker/toolkit"
 	"github.com/spf13/cobra"
 )
 
@@ -43,17 +44,17 @@ func update(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
 
-	buildersBefore, err := readConfiguration(buildersFile)
+	buildersBefore, err := toolkit.ReadConfiguration[toolkit.Configuration](buildersFile)
 	if err != nil {
 		return err
 	}
 
-	digestsBefore, err := readConfiguration(digestsFile)
+	digestsBefore, err := toolkit.ReadConfiguration[toolkit.Configuration](digestsFile)
 	if err != nil {
 		return err
 	}
 
-	tagsBefore, err := readConfiguration(tagsFile)
+	tagsBefore, err := toolkit.ReadConfiguration[toolkit.Configuration](tagsFile)
 	if err != nil {
 		return err
 	}
@@ -79,15 +80,15 @@ func update(ctx context.Context) error {
 		return nil
 	}
 
-	if err := writeConfiguration(buildersFile, builders); err != nil {
+	if err := toolkit.WriteConfiguration(buildersFile, builders); err != nil {
 		return err
 	}
 
-	if err := writeConfiguration(digestsFile, digests); err != nil {
+	if err := toolkit.WriteConfiguration(digestsFile, digests); err != nil {
 		return err
 	}
 
-	if err := writeConfiguration(tagsFile, tags); err != nil {
+	if err := toolkit.WriteConfiguration(tagsFile, tags); err != nil {
 		return err
 	}
 
@@ -105,7 +106,7 @@ func changedLines(builders, digests, tags, buildersBefore, digestsBefore, tagsBe
 	rebuild := !builders.equal(buildersBefore)
 
 	lines := []string{}
-	for _, line := range slices.Backward(sortedKeys(tags)) {
+	for _, line := range slices.Backward(toolkit.SortedKeys(tags)) {
 		if rebuild || digests.changed(digestsBefore, line) || tags.changed(tagsBefore, line) {
 			lines = append(lines, line)
 		}
@@ -160,7 +161,7 @@ func resolveReleases(names []string) map[string]map[string]release {
 	releases := map[string]map[string]release{}
 	for _, name := range names {
 		match := releasePattern.FindStringSubmatch(name)
-		if match == nil || compareKeys(match[1], minimumLine) < 0 {
+		if match == nil || toolkit.CompareKeys(match[1], minimumLine) < 0 {
 			continue
 		}
 
@@ -177,7 +178,7 @@ func resolveReleases(names []string) map[string]map[string]release {
 	}
 
 	for line, variants := range releases {
-		newest := slices.MaxFunc(slices.Collect(maps.Keys(variants)), compareKeys)
+		newest := slices.MaxFunc(slices.Collect(maps.Keys(variants)), toolkit.CompareKeys)
 		releases[line] = map[string]release{newest: variants[newest]}
 	}
 
@@ -186,7 +187,7 @@ func resolveReleases(names []string) map[string]map[string]release {
 
 func fetchDigest(ctx context.Context, image, tag, pinned string) (string, error) {
 	head, err := crane.Head(image+":"+tag, registryOptions(ctx)...)
-	if missing(err) {
+	if toolkit.Missing(err) {
 		return "", nil
 	}
 

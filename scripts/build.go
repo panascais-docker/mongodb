@@ -5,9 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"maps"
-	"math/rand/v2"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/panascais-docker/toolkit"
 	"github.com/spf13/cobra"
 )
 
@@ -26,39 +25,32 @@ const (
 	digestsDirectory = "digests"
 )
 
-type registry struct {
-	host        string
-	image       string
-	secrets     string
-	parallelism int
-}
-
 type flavor struct {
 	name     string
 	suffixes []string
 }
 
 var (
-	registries = []registry{
-		{host: "ghcr.io", image: "ghcr.io/panascais-docker/mongodb/mongodb", secrets: "CONTAINER", parallelism: 4},
-		{image: "panascais/mongodb", secrets: "DOCKER", parallelism: 1},
-		{host: "quay.io", image: "quay.io/panascais/mongodb", secrets: "QUAY", parallelism: 4},
+	registries = []toolkit.Registry{
+		{Host: "ghcr.io", Image: "ghcr.io/panascais-docker/mongodb/mongodb", Secrets: "CONTAINER", Parallelism: 4},
+		{Image: "panascais/mongodb", Secrets: "DOCKER", Parallelism: 2},
+		{Host: "quay.io", Image: "quay.io/panascais/mongodb", Secrets: "QUAY", Parallelism: 4},
 	}
 	flavors = []flavor{
 		{name: "standalone", suffixes: []string{"", "-standalone"}},
 		{name: "replica", suffixes: []string{"-replica"}},
 		{name: "cluster", suffixes: []string{"-cluster"}},
 	}
-	digestPattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 )
 
 type build struct {
+	line        string
 	flavor      string
 	image       string
 	variant     string
 	version     string
 	builders    map[string]string
-	tags        []string
+	names       []string
 	fingerprint string
 }
 
@@ -108,24 +100,24 @@ func buildLine(line, platform string) error {
 	}
 
 	if os.Getenv("GITHUB_ACTIONS") == "true" {
-		return push(line, builds, platform)
+		return push(builds, platform)
 	}
 
 	return buildLocally(builds, platform)
 }
 
 func readPins() (configuration, configuration, configuration, error) {
-	tags, err := readConfiguration(tagsFile)
+	tags, err := toolkit.ReadConfiguration[toolkit.Configuration](tagsFile)
 	if err != nil {
 		return nil, nil, nil, err
 	}
 
-	digests, err := readConfiguration(digestsFile)
+	digests, err := toolkit.ReadConfiguration[toolkit.Configuration](digestsFile)
 	if err != nil {
 		return nil, nil, nil, err
 	}
 
-	builders, err := readConfiguration(buildersFile)
+	builders, err := toolkit.ReadConfiguration[toolkit.Configuration](buildersFile)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -136,7 +128,7 @@ func readPins() (configuration, configuration, configuration, error) {
 func planBuilds(line string, tags, digests, builders configuration) ([]build, error) {
 	variants, found := tags[line]
 	if !found {
-		return nil, fmt.Errorf("invalid line %q, expected one of %s", line, strings.Join(sortedKeys(tags), ", "))
+		return nil, fmt.Errorf("invalid line %q, expected one of %s", line, strings.Join(toolkit.SortedKeys(tags), ", "))
 	}
 
 	if len(variants) != 1 {
@@ -149,7 +141,7 @@ func planBuilds(line string, tags, digests, builders configuration) ([]build, er
 	}
 
 	var builds []build
-	for _, variant := range sortedKeys(variants) {
+	for _, variant := range toolkit.SortedKeys(variants) {
 		tag, digest := variants[variant], digests[line][variant]
 		if err := validatePin(line, variant, tag, digest); err != nil {
 			return nil, err
@@ -159,22 +151,21 @@ func planBuilds(line string, tags, digests, builders configuration) ([]build, er
 		names := resolveNames(tags, line, variant, version)
 
 		for _, flavor := range flavors {
-			var imageTags []string
-			for _, registry := range registries {
-				for _, suffix := range flavor.suffixes {
-					for _, name := range names {
-						imageTags = append(imageTags, registry.image+":"+name+suffix)
-					}
+			var flavorNames []string
+			for _, suffix := range flavor.suffixes {
+				for _, name := range names {
+					flavorNames = append(flavorNames, name+suffix)
 				}
 			}
 
 			builds = append(builds, build{
+				line:     line,
 				flavor:   flavor.name,
 				image:    repository + ":" + tag + "@" + digest,
 				variant:  variant,
 				version:  version,
 				builders: images,
-				tags:     imageTags,
+				names:    flavorNames,
 			})
 		}
 	}
@@ -188,7 +179,7 @@ func validatePin(line, variant, tag, digest string) error {
 		return fmt.Errorf("invalid mongodb tag %q for %s %s", tag, line, variant)
 	}
 
-	if !digestPattern.MatchString(digest) {
+	if !toolkit.DigestPattern.MatchString(digest) {
 		return fmt.Errorf("invalid mongodb digest %q for %s %s", digest, line, variant)
 	}
 
@@ -203,7 +194,7 @@ func builderImages(builders configuration) (map[string]string, error) {
 		}
 
 		for tag, digest := range tags {
-			if !digestPattern.MatchString(digest) {
+			if !toolkit.DigestPattern.MatchString(digest) {
 				return nil, fmt.Errorf("invalid builder digest %q for %s:%s", digest, image, tag)
 			}
 
@@ -215,7 +206,7 @@ func builderImages(builders configuration) (map[string]string, error) {
 }
 
 func resolveNames(tags configuration, line, variant, version string) []string {
-	lines := sortedKeys(tags)
+	lines := toolkit.SortedKeys(tags)
 
 	return append(aliases(lines, line, version, "-"+variant), aliases(lines, line, version, "")...)
 }
@@ -225,11 +216,11 @@ func aliases(lines []string, line, version, suffix string) []string {
 	sameMajor := where(lines, func(candidate string) bool { return strings.HasPrefix(candidate, major+".") })
 
 	names := []string{line + suffix, version + suffix}
-	if slices.MaxFunc(sameMajor, compareKeys) == line {
+	if slices.MaxFunc(sameMajor, toolkit.CompareKeys) == line {
 		names = append(names, major+suffix)
 	}
 
-	if slices.MaxFunc(lines, compareKeys) == line {
+	if slices.MaxFunc(lines, toolkit.CompareKeys) == line {
 		names = append(names, "latest"+suffix)
 	}
 
@@ -244,71 +235,61 @@ func (build build) target() string {
 	return build.variant + "-" + build.flavor
 }
 
-func push(line string, builds []build, platform string) error {
-	revision, err := output("git", "rev-parse", "--short", "HEAD")
+func (build build) key() string {
+	return build.line + "-" + build.target()
+}
+
+func (build build) tags() []string {
+	var tags []string
+	for _, registry := range registries {
+		for _, name := range build.names {
+			tags = append(tags, registry.Image+":"+name)
+		}
+	}
+
+	return tags
+}
+
+func push(builds []build, platform string) error {
+	revision, err := toolkit.Output("git", "rev-parse", "--short", "HEAD")
 	if err != nil {
 		return err
 	}
 
-	var images []string
 	for _, registry := range registries {
-		if err := registry.login(); err != nil {
+		if err := registry.Login(); err != nil {
 			return err
 		}
-
-		images = append(images, registry.image)
 	}
 
 	metadataFile := filepath.Join(os.TempDir(), "mongodb-metadata.json")
-	push := func(build) ([]string, []string) {
-		return nil, []string{`type=image,"name=` + strings.Join(images, ",") + `",push-by-digest=true,name-canonical=true,push=true`}
-	}
+	push := func(build) ([]string, []string) { return nil, []string{toolkit.PushOutput(registries[0])} }
 	if err := bake(builds, revision, platform, push, "--metadata-file", metadataFile); err != nil {
 		return err
 	}
 
-	pushed, err := readPushedDigests(metadataFile, line, builds)
-	if err != nil {
-		return err
+	targets := make([]string, len(builds))
+	for index, build := range builds {
+		targets[index] = build.target()
 	}
 
-	if err := os.MkdirAll(digestsDirectory, 0o755); err != nil {
+	pushed, err := toolkit.ReadBakeDigests(metadataFile, targets)
+	if err != nil {
 		return err
 	}
 
 	_, architecture, _ := strings.Cut(platform, "/")
-
-	return writeConfiguration(filepath.Join(digestsDirectory, line+"-"+architecture+".json"), pushed)
-}
-
-func readPushedDigests(metadataFile, line string, builds []build) (configuration, error) {
-	content, err := os.ReadFile(metadataFile)
-	if err != nil {
-		return nil, err
-	}
-
-	var metadata map[string]json.RawMessage
-	if err := json.Unmarshal(content, &metadata); err != nil {
-		return nil, fmt.Errorf("parsing %s: %w", metadataFile, err)
-	}
-
-	pushed := configuration{}
 	for _, build := range builds {
-		var result struct {
-			Digest string `json:"containerimage.digest"`
+		if err := toolkit.WriteDigest(digestsDirectory, build.key(), architecture, pushed[build.target()]); err != nil {
+			return err
 		}
-		if err := json.Unmarshal(metadata[build.target()], &result); err != nil || !digestPattern.MatchString(result.Digest) {
-			return nil, fmt.Errorf("no pushed digest for %s in %s", build.target(), metadataFile)
-		}
-
-		pushed.set(line, build.target(), result.Digest)
 	}
 
-	return pushed, nil
+	return nil
 }
 
 func buildLocally(builds []build, platform string) error {
-	load := func(build build) ([]string, []string) { return build.tags, nil }
+	load := func(build build) ([]string, []string) { return build.tags(), nil }
 	if err := bake(builds, "local", platform, load, "--load"); err != nil {
 		return err
 	}
@@ -317,7 +298,7 @@ func buildLocally(builds []build, platform string) error {
 
 	var group sync.WaitGroup
 	for index, build := range builds {
-		group.Go(func() { errs[index] = verifyImage(build.tags[0]) })
+		group.Go(func() { errs[index] = verifyImage(registries[0].Image + ":" + build.names[0]) })
 	}
 	group.Wait()
 
@@ -330,8 +311,8 @@ func bake(builds []build, revision, platform string, export export, flags ...str
 		return err
 	}
 
-	return retryRateLimited(func() *exec.Cmd {
-		process := command("docker", slices.Concat([]string{"buildx", "bake", "--file", "-", "--progress=plain"}, flags)...)
+	return toolkit.Retry(func() *exec.Cmd {
+		process := toolkit.Command("docker", slices.Concat([]string{"buildx", "bake", "--file", "-", "--progress=plain"}, flags)...)
 		process.Stdin = bytes.NewReader(definition)
 
 		return process
@@ -379,7 +360,7 @@ func verifyImage(image string) error {
 }
 
 func verifyContainer(image string, environment []string) error {
-	container, err := output("docker", slices.Concat([]string{"run", "-d"}, environment, []string{image})...)
+	container, err := toolkit.Output("docker", slices.Concat([]string{"run", "-d"}, environment, []string{image})...)
 	if err != nil {
 		return err
 	}
@@ -387,7 +368,7 @@ func verifyContainer(image string, environment []string) error {
 
 	deadline := time.Now().Add(healthTimeout)
 	for time.Now().Before(deadline) {
-		health, err := output("docker", "inspect", "-f", "{{.State.Health.Status}}", container)
+		health, err := toolkit.Output("docker", "inspect", "-f", "{{.State.Health.Status}}", container)
 		if err != nil {
 			return err
 		}
@@ -400,50 +381,4 @@ func verifyContainer(image string, environment []string) error {
 	}
 
 	return fmt.Errorf("%s did not become healthy within %s", image, healthTimeout)
-}
-
-func (registry registry) login() error {
-	arguments := []string{"login"}
-	if registry.host != "" {
-		arguments = append(arguments, registry.host)
-	}
-
-	login := command("docker", append(arguments, "-u", os.Getenv(registry.secrets+"_REGISTRY_USERNAME"), "--password-stdin")...)
-	login.Stdout = os.Stderr
-	login.Stdin = strings.NewReader(os.Getenv(registry.secrets + "_REGISTRY_TOKEN"))
-
-	return login.Run()
-}
-
-func command(name string, arguments ...string) *exec.Cmd {
-	process := exec.Command(name, arguments...)
-	process.Stdout, process.Stderr = os.Stdout, os.Stderr
-
-	return process
-}
-
-func retryRateLimited(create func() *exec.Cmd) error {
-	for attempt := 0; ; attempt++ {
-		var stderr bytes.Buffer
-		process := create()
-		process.Stderr = io.MultiWriter(process.Stderr, &stderr)
-
-		err := process.Run()
-		if err == nil || attempt == 5 || !strings.Contains(stderr.String(), "429 Too Many Requests") {
-			return err
-		}
-
-		delay := time.Duration(30<<attempt)*time.Second + rand.N(30*time.Second)
-		_, _ = fmt.Fprintf(os.Stderr, "rate limited by a registry, retrying in %s\n", delay.Round(time.Second))
-		time.Sleep(delay)
-	}
-}
-
-func output(name string, arguments ...string) (string, error) {
-	process := exec.Command(name, arguments...)
-	process.Stderr = os.Stderr
-
-	result, err := process.Output()
-
-	return strings.TrimSpace(string(result)), err
 }

@@ -44,14 +44,14 @@ func TestFingerprintWith(t *testing.T) {
 		flavor:   "replica",
 		image:    "quay.io/mongodb/mongodb-community-server:9.0.2-ubi10-slim@sha256:a",
 		builders: map[string]string{"GOLANG_IMAGE": "docker.io/library/golang:alpine@sha256:b"},
-		tags:     []string{"ghcr.io/x:9.0-ubi10-replica", "ghcr.io/x:latest-replica"},
+		names:    []string{"9.0-ubi10-replica", "latest-replica"},
 	}
 	expected := original.fingerprintWith("sha256:sources")
 
 	for name, changed := range map[string]build{
-		"image":    {flavor: original.flavor, image: "quay.io/mongodb/mongodb-community-server:9.0.3-ubi10-slim@sha256:c", builders: original.builders, tags: original.tags},
-		"builders": {flavor: original.flavor, image: original.image, builders: map[string]string{"GOLANG_IMAGE": "docker.io/library/golang:alpine@sha256:d"}, tags: original.tags},
-		"tags":     {flavor: original.flavor, image: original.image, builders: original.builders, tags: original.tags[:1]},
+		"image":    {flavor: original.flavor, image: "quay.io/mongodb/mongodb-community-server:9.0.3-ubi10-slim@sha256:c", builders: original.builders, names: original.names},
+		"builders": {flavor: original.flavor, image: original.image, builders: map[string]string{"GOLANG_IMAGE": "docker.io/library/golang:alpine@sha256:d"}, names: original.names},
+		"names":    {flavor: original.flavor, image: original.image, builders: original.builders, names: original.names[:1]},
 	} {
 		if changed.fingerprintWith("sha256:sources") == expected {
 			t.Errorf("changing the %s kept the fingerprint", name)
