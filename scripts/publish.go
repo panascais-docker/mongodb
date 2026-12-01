@@ -24,15 +24,20 @@ type (
 )
 
 func publishCommand() *cobra.Command {
-	return &cobra.Command{
+	var force bool
+
+	command := &cobra.Command{
 		Use:   "publish",
 		Short: "Tag the pushed amd64 and arm64 digests of every built line as multi-platform images",
 		Args:  cobra.NoArgs,
-		RunE:  func(command *cobra.Command, _ []string) error { return publish(command.Context()) },
+		RunE:  func(command *cobra.Command, _ []string) error { return publish(command.Context(), force) },
 	}
+	command.Flags().BoolVar(&force, "force", false, "tag every image without checking the published fingerprints")
+
+	return command
 }
 
-func publish(ctx context.Context) error {
+func publish(ctx context.Context, force bool) error {
 	pushed, err := readPushed()
 	if err != nil {
 		return err
@@ -70,7 +75,7 @@ func publish(ctx context.Context) error {
 			slots[creation.registry.image] <- struct{}{}
 			defer func() { <-slots[creation.registry.image] }()
 
-			if published(ctx, creation) {
+			if !force && published(ctx, creation) {
 				_, _ = fmt.Fprintf(os.Stderr, "%s is already published\n", creation.tags[0])
 
 				return
