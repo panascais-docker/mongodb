@@ -98,8 +98,8 @@ func TestPlanManifests(t *testing.T) {
 		"panascais/mongodb@" + digest("b"),
 		"panascais/mongodb@" + digest("c"),
 	}
-	if !slices.Equal(creations[len(registries)+1], expected) {
-		t.Errorf("planManifests() = %q, expected %q", creations[len(registries)+1], expected)
+	if !slices.Equal(creations[len(registries)+1].arguments, expected) {
+		t.Errorf("planManifests() = %q, expected %q", creations[len(registries)+1].arguments, expected)
 	}
 
 	for _, testCase := range []map[string]configuration{pushed("amd64"), {}} {

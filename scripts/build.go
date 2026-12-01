@@ -27,9 +27,10 @@ const (
 )
 
 type registry struct {
-	host    string
-	image   string
-	secrets string
+	host        string
+	image       string
+	secrets     string
+	parallelism int
 }
 
 type flavor struct {
@@ -39,9 +40,9 @@ type flavor struct {
 
 var (
 	registries = []registry{
-		{host: "ghcr.io", image: "ghcr.io/panascais-docker/mongodb/mongodb", secrets: "CONTAINER"},
-		{image: "panascais/mongodb", secrets: "DOCKER"},
-		{host: "quay.io", image: "quay.io/panascais/mongodb", secrets: "QUAY"},
+		{host: "ghcr.io", image: "ghcr.io/panascais-docker/mongodb/mongodb", secrets: "CONTAINER", parallelism: 4},
+		{image: "panascais/mongodb", secrets: "DOCKER", parallelism: 1},
+		{host: "quay.io", image: "quay.io/panascais/mongodb", secrets: "QUAY", parallelism: 4},
 	}
 	flavors = []flavor{
 		{name: "standalone", suffixes: []string{"", "-standalone"}},
