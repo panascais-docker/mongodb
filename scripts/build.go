@@ -49,8 +49,7 @@ var (
 		{name: "replica", suffixes: []string{"-replica"}},
 		{name: "cluster", suffixes: []string{"-cluster"}},
 	}
-	defaultVariants = []string{"ubi10", "ubi9", "ubi8"}
-	digestPattern   = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
+	digestPattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 )
 
 type build struct {
@@ -140,6 +139,10 @@ func planBuilds(line string, tags, digests, builders configuration) ([]build, er
 		return nil, fmt.Errorf("invalid line %q, expected one of %s", line, strings.Join(sortedKeys(tags), ", "))
 	}
 
+	if len(variants) != 1 {
+		return nil, fmt.Errorf("invalid line %s, expected exactly one variant", line)
+	}
+
 	images, err := builderImages(builders)
 	if err != nil {
 		return nil, err
@@ -213,18 +216,8 @@ func builderImages(builders configuration) (map[string]string, error) {
 
 func resolveNames(tags configuration, line, variant, version string) []string {
 	lines := sortedKeys(tags)
-	withVariant := where(lines, func(candidate string) bool {
-		_, found := tags[candidate][variant]
 
-		return found
-	})
-
-	names := aliases(withVariant, line, version, "-"+variant)
-	if defaultVariant(tags[line]) == variant {
-		names = append(names, aliases(lines, line, version, "")...)
-	}
-
-	return names
+	return append(aliases(lines, line, version, "-"+variant), aliases(lines, line, version, "")...)
 }
 
 func aliases(lines []string, line, version, suffix string) []string {
@@ -245,16 +238,6 @@ func aliases(lines []string, line, version, suffix string) []string {
 
 func where(lines []string, keep func(string) bool) []string {
 	return slices.DeleteFunc(slices.Clone(lines), func(line string) bool { return !keep(line) })
-}
-
-func defaultVariant(variants map[string]string) string {
-	for _, variant := range defaultVariants {
-		if _, found := variants[variant]; found {
-			return variant
-		}
-	}
-
-	return ""
 }
 
 func (build build) target() string {

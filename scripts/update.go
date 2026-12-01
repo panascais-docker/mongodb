@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -173,6 +174,11 @@ func resolveReleases(names []string) map[string]map[string]release {
 		if current, found := releases[line][variant]; !found || current.patch < patch {
 			releases[line][variant] = release{patch: patch, tag: name}
 		}
+	}
+
+	for line, variants := range releases {
+		newest := slices.MaxFunc(slices.Collect(maps.Keys(variants)), compareKeys)
+		releases[line] = map[string]release{newest: variants[newest]}
 	}
 
 	return releases
