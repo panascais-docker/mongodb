@@ -1,5 +1,5 @@
 # syntax=docker.io/docker/dockerfile:1
-ARG ALPINE_IMAGE=docker.io/library/alpine:3.24
+ARG ALPINE_IMAGE=docker.io/library/alpine:3.25
 ARG GOLANG_IMAGE=docker.io/library/golang:alpine
 ARG MONGODB_IMAGE=quay.io/mongodb/mongodb-community-server:9.0-ubi10-slim
 

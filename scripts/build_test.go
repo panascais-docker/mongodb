@@ -40,11 +40,11 @@ func TestBuilderImages(t *testing.T) {
 		expected map[string]string
 	}{
 		{
-			configuration{"alpine": {"3.24": digest}, "golang": {"alpine": digest}},
-			map[string]string{"ALPINE_IMAGE": "docker.io/library/alpine:3.24@" + digest, "GOLANG_IMAGE": "docker.io/library/golang:alpine@" + digest},
+			configuration{"alpine": {"3.25": digest}, "golang": {"alpine": digest}},
+			map[string]string{"ALPINE_IMAGE": "docker.io/library/alpine:3.25@" + digest, "GOLANG_IMAGE": "docker.io/library/golang:alpine@" + digest},
 		},
-		{configuration{"alpine": {"3.24": ""}}, nil},
-		{configuration{"alpine": {"3.23": digest, "3.24": digest}}, nil},
+		{configuration{"alpine": {"3.25": ""}}, nil},
+		{configuration{"alpine": {"3.24": digest, "3.25": digest}}, nil},
 	} {
 		if actual, err := builderImages(testCase.builders); !maps.Equal(actual, testCase.expected) || (err == nil) != (testCase.expected != nil) {
 			t.Errorf("builderImages(%v) = %v, %v, expected %v", testCase.builders, actual, err, testCase.expected)
@@ -56,7 +56,7 @@ func TestPlanManifests(t *testing.T) {
 	digest := func(character string) string { return "sha256:" + strings.Repeat(character, 64) }
 	tags := configuration{"9.0": {"ubi10": "9.0.2-ubi10-slim"}}
 	digests := configuration{"9.0": {"ubi10": digest("a")}}
-	builders := configuration{"alpine": {"3.24": digest("a")}}
+	builders := configuration{"alpine": {"3.25": digest("a")}}
 	pushed := func(architectures ...string) map[string]toolkit.Configuration {
 		value := map[string]toolkit.Configuration{}
 		for index, architecture := range architectures {
