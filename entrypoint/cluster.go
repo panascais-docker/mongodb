@@ -51,14 +51,16 @@ func cluster(port int, arguments []string) {
 	shardMongod := slices.Concat([]string{"mongod", "--shardsvr", "--replSet", "shard", "--port", strconv.Itoa(shardPort), "--dbpath", defaultDBPath, "--bind_ip_all"}, processArguments("MONGODB_SHARD_ARGUMENTS", arguments))
 
 	configReady := make(chan struct{})
+	ipv6 := ipv6Defaults()
 
 	launch(port, []process{
 		{arguments: withDefaults(configMongod, mongodDefaults(configDBPath), replicationDefaults, cacheDefaults(configMongod, configServerCacheSizeGB))},
-		{arguments: withDefaults(shardMongod, mongodDefaults(defaultDBPath), replicationDefaults, cacheDefaults(shardMongod, cacheSizeGB(memoryLimit())))},
+		{arguments: withDefaults(shardMongod, mongodDefaults(defaultDBPath), replicationDefaults, cacheDefaults(shardMongod, cacheSizeGB(memoryLimit())), ipv6)},
 		{
 			arguments: withDefaults(
 				slices.Concat([]string{"mongos", "--configdb", "config/" + configServer, "--port", strconv.Itoa(port), "--bind_ip_all"}, processArguments("MONGODB_ROUTER_ARGUMENTS", nil)),
 				networkDefaults,
+				ipv6,
 			),
 			after: configReady,
 		},

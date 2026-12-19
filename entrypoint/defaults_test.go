@@ -130,6 +130,21 @@ func TestOverride(t *testing.T) {
 	}
 }
 
+func TestIPv6Defaults(t *testing.T) {
+	if _, err := os.Stat("/proc/net"); err != nil {
+		t.Skip("needs the Linux /proc/net")
+	}
+
+	var expected []setting
+	if _, err := os.Stat("/proc/net/if_inet6"); err == nil {
+		expected = []setting{{name: "ipv6"}}
+	}
+
+	if actual := ipv6Defaults(); !slices.Equal(actual, expected) {
+		t.Errorf("ipv6Defaults() = %+v, expected %+v", actual, expected)
+	}
+}
+
 func TestLayoutDefaults(t *testing.T) {
 	for _, testCase := range []struct {
 		name     string

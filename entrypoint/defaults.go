@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"log"
+	"net"
 	"os"
 	"path/filepath"
 	"slices"
@@ -53,6 +54,17 @@ func cacheDefaults(arguments []string, sizeGB string) []setting {
 	}
 
 	return []setting{{"wiredTigerCacheSizeGB", sizeGB}}
+}
+
+func ipv6Defaults() []setting {
+	listener, err := net.Listen("tcp6", "[::]:0")
+	if err != nil {
+		return nil
+	}
+
+	_ = listener.Close()
+
+	return []setting{{name: "ipv6"}}
 }
 
 func layoutDefaults(dbPath string) []setting {

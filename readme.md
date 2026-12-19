@@ -40,7 +40,7 @@ docker run -d -p 27017:27017 \
 ```
 
 - `MONGODB_ROOT_USERNAME` and `MONGODB_ROOT_PASSWORD`, or `*_FILE` pointing to a secret, create a root user on first start and enable `--auth`. Without them mongod runs without auth.
-- Arguments starting with `-` go to `mongod`, for example `docker run panascais/mongodb --port 27018`. `--bind_ip_all` is added unless you pass `--bind_ip`, `--bind_ip_all` or a config file.
+- Arguments starting with `-` go to `mongod`, for example `docker run panascais/mongodb --port 27018`. `--bind_ip_all` is added unless you pass `--bind_ip`, `--bind_ip_all` or a config file. When the image adds it, it also adds `--ipv6` if the container can open IPv6 sockets, so mongod listens on IPv6 as well.
 - The image has a `HEALTHCHECK`. With a root user configured it only turns healthy once that user can log in.
 - mongod starts with `--networkMessageCompressors zstd,snappy,zlib`, `--timeStampFormat iso8601-utc`, `--wiredTigerJournalCompressor zstd`, `--wiredTigerCollectionBlockCompressor zstd` and `--setParameter periodicNoopIntervalSecs=1`, so change streams on an idle replica set advance within a second. A new data directory also gets `--directoryperdb` and `--wiredTigerDirectoryForIndexes`, an existing one keeps the layout it was created with. Passing a flag yourself overrides its default, and a config file replaces all of them.
 
@@ -51,7 +51,7 @@ Compared to the upstream image there is no `mongosh`, no `mongos`, no `/docker-e
 Every tag also exists with a `-replica` or `-cluster` suffix, for example `9.0-replica`, `9.0.2-ubi10-cluster` or `latest-replica`. They preconfigure a topology inside the one container, so they are meant for CI and local development, not production.
 
 - `-replica` runs a single node replica set named `rs0` (`MONGODB_REPLICA_SET`), which is enough for transactions and change streams.
-- `-cluster` runs `mongos` on 27017 with a single node config server on 27018 on the loopback interface and a single node shard named `shard` on 27019. The shard listens on all interfaces, so tests can publish 27019 and connect to it with `directConnection=true`. With a root user configured, the same user is also created on the shard itself.
+- `-cluster` runs `mongos` on 27017 with a single node config server on 27018 on the loopback interface and a single node shard named `shard` on 27019. `mongos` and the shard listen on all interfaces, on IPv6 as well when the container supports it, so tests can publish 27019 and connect to it with `directConnection=true`, and a port published on `[::1]` works too. With a root user configured, the same user is also created on the shard itself.
 
 Both use the same mongod defaults as the plain image, including `periodicNoopIntervalSecs=1` on the replica set member, the config server and the shard, plus `enableTestCommands=1`, which `--setParameter enableTestCommands=0` turns off.
 
@@ -75,7 +75,7 @@ docker run -d -p 27017:27017 -e MONGODB_SHARD_ARGUMENTS='--wiredTigerCacheSizeGB
     panascais/mongodb:9.0-cluster
 ```
 
-Passing a default yourself overrides it, and `--setParameter` defaults are matched by parameter name, so `--setParameter enableTestCommands=0` keeps `periodicNoopIntervalSecs=1`. The same name matching applies when a per-process `--setParameter` replaces a `--` one. Leave `--port`, `--replSet`, `--dbpath`, `--bind_ip` and `--configdb` to the entrypoint.
+Passing a default yourself overrides it, and `--setParameter` defaults are matched by parameter name, so `--setParameter enableTestCommands=0` keeps `periodicNoopIntervalSecs=1`. The same name matching applies when a per-process `--setParameter` replaces a `--` one. Leave `--port`, `--replSet`, `--dbpath`, `--bind_ip` and `--configdb` to the entrypoint. A `--ipv6` you pass yourself is kept and not added a second time.
 
 The cluster works from anywhere, because clients only talk to `mongos`. For the replica set, drivers reconnect to the host the member advertises, so `MONGODB_REPLICA_HOST` has to be the name your clients reach the container by:
 

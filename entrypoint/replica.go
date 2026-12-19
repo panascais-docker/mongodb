@@ -38,7 +38,7 @@ func replicaCommand() *cobra.Command {
 func replica(options replicaOptions, arguments []string) {
 	port := strconv.Itoa(options.port)
 	mongod := slices.Concat([]string{"mongod", "--replSet", options.name, "--port", port, "--dbpath", defaultDBPath, "--bind_ip_all"}, arguments)
-	mongod = withDefaults(mongod, mongodDefaults(defaultDBPath), replicationDefaults, cacheDefaults(mongod, cacheSizeGB(memoryLimit())))
+	mongod = withDefaults(mongod, mongodDefaults(defaultDBPath), replicationDefaults, cacheDefaults(mongod, cacheSizeGB(memoryLimit())), ipv6Defaults())
 
 	launch(options.port, []process{{arguments: mongod}},
 		initiate(options.port, options.name, net.JoinHostPort(options.host, port), false),

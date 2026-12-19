@@ -45,7 +45,7 @@ func standalone(arguments []string) {
 
 	flags := parseMongodFlags(arguments[1:])
 	if !flags.bindIP {
-		arguments = append(arguments, "--bind_ip_all")
+		arguments = withDefaults(append(arguments, "--bind_ip_all"), ipv6Defaults())
 	}
 
 	if !flags.config {
