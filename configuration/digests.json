@@ -1,26 +1,26 @@
 {
     "4.4": {
-        "ubi8": "sha256:b8a2d99311c84fdc27d5b68844d0639272e368ab9bd8c4e48b23e93c5b70696c"
+        "ubi8": "sha256:a22c5019bd9ed61d63ddab67e33bf4b8c5599ee2daeb20576a54122cadde6709"
     },
     "5.0": {
-        "ubi8": "sha256:8c21543f9fdd54e7aa94c97c2d2ddc227534c325a437e436e5c5c3caa993e434"
+        "ubi8": "sha256:ed2996a4074cf8627edd1d4280d43f785e141fc0c67466da76fd9263328482ba"
     },
     "6.0": {
-        "ubi9": "sha256:c4e5cac66e5d41eee4626167232c873a29f5eff47870081c8412cdc0cd865877"
+        "ubi9": "sha256:e3952f1706f0a1fc39cf19bef35c2758b1c18990e75596faead6b9f10c7d79f8"
     },
     "7.0": {
-        "ubi10": "sha256:cb96e23a6b6d0b415305ee6c938757abf5459911db2f93669724a5153d4877bf"
+        "ubi10": "sha256:9e8b9320713b89f238a9b7547de4134b040f25e0088d948e936ef4bc2b8307f2"
     },
     "8.0": {
-        "ubi10": "sha256:bba3bc236a0eaf4d1575521f290e1188e6aa27c3bcaa944ce7b67a2935bbec37"
+        "ubi10": "sha256:3abaee0f2ea4723ec510334e68640254f806ee1c6b03709ac0971ea7a9a7a53e"
     },
     "8.2": {
         "ubi9": "sha256:fb23449a88d6a0ca207a17599f0aee10bdb40024b617d121b1a3ae74b3b7f184"
     },
     "8.3": {
-        "ubi10": "sha256:46fb154b5f02c22524730aa4c167679ce92458f57abc5db5a7259233dbb5da0f"
+        "ubi10": "sha256:8c52265c816ba4d87fd377865153cf63233e2bbe48565d57b62b000fbc05fdf4"
     },
     "9.0": {
-        "ubi10": "sha256:7b0e8b2d5e0f360f51f5b92f16ab9b7776760f545cb022e5ceba44b1910636bf"
+        "ubi10": "sha256:9ac72ab34877f1fc5ccbe77620008b25bdf43256da4a22de044094a35898295f"
     }
 }
